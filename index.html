@@ -47,6 +47,15 @@
   .lv0{--c:var(--g);--c-bg:var(--g-bg)}
   .lv1{--c:var(--y);--c-bg:var(--y-bg)}
   .lv2{--c:var(--r);--c-bg:var(--r-bg)}
+  #locCard{padding:14px}
+  .locRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .locRow button{padding:10px 6px;font-size:14px}
+  #locBtn{background:var(--brand);border-color:var(--brand);color:#fff}
+  #locBtn:disabled{opacity:.65;cursor:wait}
+  #virtualList{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  #virtualList button{padding:6px 12px;font-size:13px;border-radius:99px}
+  #virtualList button[aria-pressed="true"]{background:var(--night);color:#fff;border-color:var(--night)}
+  #locMsg{font-size:12px;color:var(--sub);margin-top:8px}
   #statusCard{background:var(--c-bg);text-align:center}
   .gauge{width:200px;max-width:100%;margin:0 auto;display:block}
   .score{font-size:58px;font-weight:800;line-height:1;margin-top:-62px;color:var(--c);font-variant-numeric:tabular-nums}
@@ -88,6 +97,11 @@
   #scenarios button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--dot)}
   #scenarios button[aria-pressed="true"]{background:var(--night);color:#fff}
 
+  #mapTabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  #mapTabs button{padding:5px 10px;font-size:13px;border-radius:99px}
+  #mapTabs button[aria-pressed="true"]{background:var(--night);color:#fff;border-color:var(--night)}
+  #map .zone rect{stroke-width:2}
+  #map .zone:hover rect{stroke-width:4}
   #map{width:100%;height:auto;max-height:470px;display:block;margin-top:10px}
   #map text{font-size:13px;fill:var(--ink);pointer-events:none;paint-order:stroke;stroke:#f7f9fc;stroke-width:4px}
   .seg{cursor:pointer}
@@ -107,6 +121,22 @@
   .bar i{display:block;height:100%;background:var(--c);border-radius:6px;transition:width .25s}
   .factor small{font-size:12px;color:var(--sub)}
 
+  #areas{display:grid;gap:6px;margin-top:14px}
+  #areas button{display:grid;grid-template-columns:150px minmax(0,1fr) 52px;align-items:center;gap:12px;text-align:left;height:46px;padding:0 14px}
+  #areas button[aria-pressed="true"]{border:2px solid var(--brand);background:#f2f6ff}
+  #areas b{font-size:14px}
+  #areas small{display:block;font-size:11px;font-weight:500;color:var(--sub);line-height:1.2}
+  .track{position:relative;height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
+  .track i{display:block;height:100%;background:var(--c);border-radius:7px;transition:width .25s}
+  .track::before,.track::after{content:"";position:absolute;top:0;bottom:0;width:1px;background:#9aa8bf;z-index:1;left:40%}
+  .track::after{left:70%}
+  #areas em{font-style:normal;font-weight:800;color:var(--c);text-align:right;font-variant-numeric:tabular-nums}
+  #areaInfo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+  #areaInfo div{background:var(--bg);border-radius:12px;padding:8px 10px;font-size:11px;color:var(--sub)}
+  #areaInfo b{display:block;font-size:15px;color:var(--ink)}
+
+  #live{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;padding:12px 16px;border-radius:14px;background:var(--c-bg);font-size:13px}
+  #live strong{font-size:24px;color:var(--c);font-variant-numeric:tabular-nums;margin-right:4px}
   #sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;margin-top:14px}
   #sliders label{display:grid;grid-template-columns:1fr auto;font-size:14px;font-weight:600}
   #sliders output{font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
@@ -128,6 +158,8 @@
     .screen{background:none;border-radius:0;overflow:visible;padding:0}
     #board{grid-template-columns:minmax(0,1fr)}
     .card{padding:16px}
+    #areas button{grid-template-columns:104px minmax(0,1fr) 42px;gap:8px;padding:0 10px}
+    #areaInfo{grid-template-columns:repeat(2,minmax(0,1fr))}
     #scenarios{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
     #scenarios button{justify-content:center;gap:5px;padding:10px 4px;font-size:14px}
   }
@@ -160,8 +192,17 @@
       <div class="screen">
         <div class="status"><span>5:02</span><span>배터리 86%</span></div>
         <div class="greet">
-          <small>새벽 첫차 가는 길</small>
+          <small id="greetArea">새벽 첫차 가는 길</small>
           <h2>집에서 첫차 정류장까지</h2>
+        </div>
+
+        <div class="pcard" id="locCard">
+          <div class="locRow">
+            <button id="locBtn">📍 내 위치 확인</button>
+            <button id="virtualBtn" aria-expanded="false">가상 위치로 체험하기</button>
+          </div>
+          <div id="virtualList" hidden></div>
+          <p id="locMsg" role="status">위치는 이 화면에서만 쓰고 저장하거나 보내지 않아요.</p>
         </div>
 
         <div class="pcard" id="statusCard" aria-live="polite">
@@ -214,21 +255,29 @@
       <div id="scenarios"></div>
     </div>
 
+    <div class="card wide">
+      <h2>우리 도시 5개 동네 새벽 위험 비교</h2>
+      <p class="hint">동네를 누르면 시민 앱과 지도가 그 동네로 바뀝니다. 세로선은 주의(40점)와 위험(70점) 기준입니다</p>
+      <div id="areas"></div>
+      <div id="areaInfo"></div>
+    </div>
+
     <div class="card" id="mapCard">
-      <h2>동네 빙판 지도</h2>
-      <p class="hint">길을 누르면 점수 근거가 보입니다</p>
+      <h2 id="mapTitle">동네 빙판 지도</h2>
+      <p class="hint" id="mapHint"></p>
+      <div id="mapTabs"></div>
       <svg id="map" viewBox="0 0 400 480" aria-label="우리 동네 예시 지도"></svg>
       <div class="legend">
-        <span><i style="background:var(--g)"></i>괜찮음</span>
-        <span><i style="background:var(--y)"></i>조심</span>
+        <span><i style="background:var(--g)"></i>안심</span>
+        <span><i style="background:var(--y)"></i>주의</span>
         <span><i style="background:var(--r)"></i>위험</span>
-        <span><i style="background:var(--brand);opacity:.35;height:10px"></i>추천 길</span>
-        <span><i style="background:#8fa0bd;height:10px"></i>건물 그늘</span>
+        <span id="legendRoute"><i style="background:var(--brand);opacity:.35;height:10px"></i>추천 길</span>
+        
       </div>
     </div>
 
     <div class="card">
-      <h2>전공 점수표</h2>
+      <h2>AI 판단 점수표</h2>
       <p class="hint">100점에 가까울수록 위험합니다</p>
       <div id="why" aria-live="polite"></div>
     </div>
@@ -236,32 +285,91 @@
     <div class="card wide">
       <h2>현장 상황 조절</h2>
       <p class="hint">막대를 밀어 직접 시험해 보세요</p>
+      <div id="live" aria-live="polite"></div>
       <div id="sliders"></div>
     </div>
 
-    <footer>지도, 날씨, 그늘, 점수 비중은 시연을 위한 예시입니다. 실제 AI를 연결하지 않고 정해둔 규칙으로 판단합니다. 넘어짐 안내는 의학적 진단이 아닙니다.</footer>
+    <footer>동네 이름과 통계, 지도, 날씨, 그늘, 점수 비중은 시연을 위한 예시입니다. 실제 AI를 연결하지 않고 정해둔 규칙으로 판단합니다. 넘어짐 안내는 의학적 진단이 아닙니다.</footer>
   </section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-const NODES = {
-  home:{x:200,y:45,name:"우리 집"},
-  a:{x:200,y:135,name:"삼거리"},
-  b:{x:90,y:250,name:"시장"},
-  c:{x:310,y:250,name:"학교"},
-  stop:{x:200,y:425,name:"첫차 정류장"}
-};
-// sun: 그 길에 드는 햇볕(시간), slope: 경사(%), min: 걷는 시간(분), at: 이름 위치
-const EDGES = [
-  {id:"e1",at:[150,95], from:"home",to:"a",   name:"집 앞 골목",  min:2,slope:8, sun:3},
-  {id:"e2",at:[92,190], from:"a",   to:"b",   name:"시장 뒤 비탈",min:3,slope:15,sun:0.5},
-  {id:"e3",at:[92,350], from:"b",   to:"stop",name:"시장 앞 계단",min:2,slope:16,sun:1.5,stairs:true},
-  {id:"e4",at:[222,212],from:"a",   to:"c",   name:"학교 옆 길",  min:3,slope:6, sun:5},
-  {id:"e5",at:[312,350],from:"c",   to:"stop",name:"큰길",        min:5,slope:3, sun:5.5,salt:true},
-  {id:"e6",at:[300,152],from:"home",to:"c",   name:"돌담길",      min:6,slope:10,sun:2},
-  {id:"e7",at:[200,274],from:"b",   to:"c",   name:"놀이터 샛길", min:2,slope:5, sun:3}
+// 지도 배경 그림
+const block = (x,y,w,h,fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${fill}"/>`;
+const shadow = (x,y) => `<polygon points="${x+34},${y} ${x+70},${y+24} ${x+70},${y+68} ${x+34},${y+50}" fill="#c3cde0" opacity=".55"/>` + block(x,y,34,50,"#8fa0bd");
+const tag = (x,y,text) => `<text x="${x}" y="${y}" text-anchor="middle" style="fill:#7a879d;font-size:11px">${text}</text>`;
+
+// 가상의 동네 5곳과 각각의 지도
+// sun: 그 길에 드는 햇볕(시간), slope: 경사(%), min: 걷는 시간(분), at: 길 이름 위치, temp: 새벽 기온 차이
+// elder(65세 이상 %), falls(지난겨울 낙상 신고), bus(첫차 시각)는 참고 정보이며 점수에 넣지 않음
+const AREAS = [
+{name:"해든동", type:"언덕 주택가", temp:0, elder:22, falls:18, bus:"05:20",
+ art: shadow(22,135) + shadow(18,300) + shadow(314,75),
+ nodes:{home:{x:200,y:45,name:"우리 집"}, a:{x:200,y:135,name:"삼거리"}, b:{x:90,y:250,name:"시장"}, c:{x:310,y:250,name:"학교"}, stop:{x:200,y:425,name:"첫차 정류장"}},
+ edges:[
+  {id:"h1",at:[150,95], from:"home",to:"a",   name:"집 앞 골목",  min:2,slope:8, sun:3},
+  {id:"h2",at:[92,190], from:"a",   to:"b",   name:"시장 뒤 비탈",min:3,slope:15,sun:0.5},
+  {id:"h3",at:[92,350], from:"b",   to:"stop",name:"시장 앞 계단",min:2,slope:16,sun:1.5,stairs:true},
+  {id:"h4",at:[222,212],from:"a",   to:"c",   name:"학교 옆 길",  min:3,slope:6, sun:5},
+  {id:"h5",at:[312,350],from:"c",   to:"stop",name:"큰길",        min:5,slope:3, sun:5.5,salt:true},
+  {id:"h6",at:[300,152],from:"home",to:"c",   name:"돌담길",      min:6,slope:10,sun:2},
+  {id:"h7",at:[200,274],from:"b",   to:"c",   name:"놀이터 샛길", min:2,slope:5, sun:3}]},
+
+{name:"솔마루동", type:"산자락 비탈마을", temp:-2, elder:29, falls:27, bus:"05:30",
+ art: `<path d="M0 210L0 20L150 0L250 0Q150 60 130 140Q90 230 0 210Z" fill="#dfeadf"/>
+   <g fill="none" stroke="#b5cdb8" stroke-width="2"><path d="M0 170Q90 190 110 100T210 0"/><path d="M0 120Q60 130 70 70T140 0"/><path d="M0 70Q30 70 35 35T75 0"/></g>
+   <path d="M300 60L345 10L390 60Z" fill="#a9c2ad"/>` + tag(345,76,"솔마루산"),
+ nodes:{home:{x:90,y:50,name:"우리 집"}, a:{x:90,y:170,name:"약수터"}, b:{x:130,y:310,name:"구멍가게"}, c:{x:300,y:140,name:"마을회관"}, stop:{x:250,y:425,name:"첫차 정류장"}},
+ edges:[
+  {id:"s1",at:[46,114], from:"home",to:"a",   name:"산길 돌계단",  min:2,slope:17,sun:1,stairs:true},
+  {id:"s2",at:[58,252], from:"a",   to:"b",   name:"옹벽 아래 비탈",min:3,slope:18,sun:0.5},
+  {id:"s3",at:[128,385],from:"b",   to:"stop",name:"가게 앞 내리막",min:2,slope:12,sun:2},
+  {id:"s4",at:[222,78], from:"home",to:"c",   name:"능선 길",      min:5,slope:7, sun:5.5,salt:true},
+  {id:"s5",at:[330,292],from:"c",   to:"stop",name:"마을버스 도로",min:6,slope:8, sun:5,salt:true},
+  {id:"s6",at:[190,176],from:"a",   to:"c",   name:"약수터 갈림길",min:3,slope:9, sun:3},
+  {id:"s7",at:[254,240],from:"b",   to:"c",   name:"텃밭 샛길",    min:4,slope:6, sun:3}]},
+
+{name:"가온시장동", type:"그늘 많은 상가", temp:0, elder:24, falls:21, bus:"05:10",
+ art: [[80,100,50,34],[140,35,70,30],[240,60,60,44],[310,70,60,60],[80,250,40,26],[140,245,56,50],[240,180,34,40],[90,350,110,40],[240,300,34,30],[320,180,55,50]]
+   .map(([x,y,w,h]) => block(x,y,w,h,"#e3d9cf") + block(x,y,w,7,"#c9a98c")).join("") + tag(145,375,"가온시장") + tag(340,110,"상가"),
+ nodes:{home:{x:60,y:60,name:"우리 집"}, a:{x:60,y:240,name:"시장 입구"}, b:{x:220,y:330,name:"먹자골목"}, c:{x:220,y:150,name:"사거리"}, stop:{x:340,y:420,name:"첫차 정류장"}},
+ edges:[
+  {id:"g1",at:[105,180],from:"home",to:"a",   name:"원룸촌 골목",  min:2,slope:6, sun:2},
+  {id:"g2",at:[118,308],from:"a",   to:"b",   name:"시장 통로",    min:3,slope:5, sun:0.5},
+  {id:"g3",at:[232,398],from:"b",   to:"stop",name:"상가 뒷골목",  min:2,slope:7, sun:0.5},
+  {id:"g4",at:[172,92], from:"home",to:"c",   name:"은행 앞 길",   min:3,slope:4, sun:4},
+  {id:"g5",at:[336,286],from:"c",   to:"stop",name:"큰 찻길 인도", min:6,slope:3, sun:5.5,salt:true},
+  {id:"g6",at:[134,220],from:"a",   to:"c",   name:"약국 골목",    min:2,slope:5, sun:2.5},
+  {id:"g7",at:[268,250],from:"c",   to:"b",   name:"주차장 내리막",min:3,slope:14,sun:1}]},
+
+{name:"물빛동", type:"하천변 평지", temp:-1, elder:17, falls:9, bus:"05:15",
+ art: `<path d="M-10 300C90 320 130 460 410 462" fill="none" stroke="#bcdcf5" stroke-width="54"/>
+   <ellipse cx="270" cy="160" rx="62" ry="40" fill="#dceedd"/>` + block(110,100,44,30,"#d5dbe6") + block(105,250,50,34,"#d5dbe6") + block(345,120,36,50,"#d5dbe6") + tag(45,400,"물빛천") + tag(285,185,"수변공원"),
+ nodes:{home:{x:70,y:70,name:"우리 집"}, a:{x:70,y:240,name:"다리 앞"}, b:{x:170,y:390,name:"둑길 끝"}, c:{x:250,y:120,name:"공원"}, stop:{x:340,y:390,name:"첫차 정류장"}},
+ edges:[
+  {id:"m1",at:[112,172],from:"home",to:"a",   name:"빌라 앞길",    min:3,slope:2,sun:5},
+  {id:"m2",at:[72,335], from:"a",   to:"b",   name:"강변 산책로",  min:3,slope:2,sun:7},
+  {id:"m3",at:[255,378],from:"b",   to:"stop",name:"둑방 아래 길", min:2,slope:6,sun:2},
+  {id:"m4",at:[170,78], from:"home",to:"c",   name:"주민센터 길",  min:4,slope:1,sun:6,salt:true},
+  {id:"m5",at:[338,258],from:"c",   to:"stop",name:"강변대로 인도",min:6,slope:1,sun:6,salt:true},
+  {id:"m6",at:[184,206],from:"a",   to:"c",   name:"공원 길",      min:3,slope:1,sun:4}]},
+
+{name:"새터동", type:"새 아파트 단지", temp:1, elder:13, falls:5, bus:"05:00",
+ art: [[120,35,"102동"],[240,185,"103동"],[120,205,"104동"],[20,385,"상가"]]
+   .map(([x,y,name]) => block(x,y,56,44,"#d5dbe6") + [0,1,2].map(i => block(x+8+i*15,y+8,9,7,"#fff")).join("") + tag(x+28,y+34,name)).join("") + `<circle cx="340" cy="120" r="34" fill="#dceedd"/>`,
+ nodes:{home:{x:80,y:80,name:"우리 집 101동"}, a:{x:200,y:170,name:"중앙광장"}, b:{x:80,y:320,name:"상가동"}, c:{x:340,y:130,name:"놀이터"}, stop:{x:300,y:420,name:"첫차 정류장"}},
+ edges:[
+  {id:"t1",at:[172,124],from:"home",to:"a",   name:"단지 중앙로",    min:3,slope:4, sun:5,salt:true},
+  {id:"t2",at:[216,300],from:"a",   to:"stop",name:"정문 진입로",    min:4,slope:5, sun:5,salt:true},
+  {id:"t3",at:[42,210], from:"home",to:"b",   name:"동 뒤편 길",     min:4,slope:5, sun:1},
+  {id:"t4",at:[158,392],from:"b",   to:"stop",name:"주차장 입구 비탈",min:2,slope:14,sun:1.5},
+  {id:"t5",at:[262,88], from:"home",to:"c",   name:"산책로",         min:5,slope:4, sun:6},
+  {id:"t6",at:[356,285],from:"c",   to:"stop",name:"외곽 인도",      min:5,slope:3, sun:6},
+  {id:"t7",at:[112,258],from:"b",   to:"a",   name:"상가 앞 길",     min:2,slope:3, sun:4,salt:true}]}
 ];
+// 시연용 가상 좌표 (서울시청 둘레에 임의로 배치. 실제 동네가 아님). 순서는 AREAS와 같음
+const SPOTS = [[37.576,126.990],[37.580,126.962],[37.566,126.972],[37.551,126.978],[37.562,126.998]];
 const SCENARIOS = [
   {name:"평상시",   dot:"#12855f", temp:2,   snow:0, sun:6, tired:3},
   {name:"주의 필요",dot:"#e69500", temp:-3,  snow:2, sun:5, tired:5},
@@ -281,8 +389,8 @@ const FACTORS = [
   {key:"body", name:"몸 상태",         who:"방사선학", max:15}
 ];
 const LEVELS = [
-  {name:"괜찮음",color:"var(--g)",penalty:0,  dash:""},
-  {name:"조심",  color:"var(--y)",penalty:0.4,dash:""},
+  {name:"안심",color:"var(--g)",penalty:0,  dash:""},
+  {name:"주의",  color:"var(--y)",penalty:0.4,dash:""},
   {name:"위험",  color:"var(--r)",penalty:4,  dash:"12 7"}
 ];
 const ACTIONS = [
@@ -291,15 +399,21 @@ const ACTIONS = [
   ["안내한 길로 돌아가기","10분 일찍 나가기","보폭을 줄여 천천히 걷기"]
 ];
 
-let now = {...SCENARIOS[2]}, selected = "e2";
+let now = {...SCENARIOS[2]}, selected = "h2", area = AREAS[0], view = "city", myLoc = null;   // myLoc: {i: 동네 번호, real: 실제 위치인지}
 const clamp = v => Math.max(0, Math.min(1, v));
 
-function score(e){
-  // 얼음은 영하이고 눈이 있어야 생김. 제설함이 있으면 절반
-  let ice = now.temp > 0 || now.snow === 0 ? 0
-          : clamp(0.5 - now.temp / 16) * clamp(0.4 + now.snow * 0.06);
+// 그 길의 새벽 기온과 실제로 받은 햇볕
+const road = (e, a = area) => ({
+  temp: now.temp + a.temp,
+  roadSun: now.sun * Math.min(e.sun / 6, 1)
+});
+
+function score(e, a = area){
+  const {temp, roadSun} = road(e, a);
+  // 얼음은 영하이고 눈이 있어야 생김. 제설한 길은 절반
+  let ice = temp > 0 || now.snow === 0 ? 0
+          : clamp(0.5 - temp / 16) * clamp(0.4 + now.snow * 0.06);
   if (e.salt) ice /= 2;
-  const roadSun = now.sun * Math.min(e.sun / 6, 1);   // 이 길이 실제로 받은 햇볕
   const matter = 0.25 + 0.75 * ice;                   // 얼음이 없으면 그늘·경사 영향은 작음
   const part = {
     ice:   35 * ice,
@@ -313,11 +427,11 @@ function score(e){
 const level = e => { const t = score(e).total; return t >= 70 ? 2 : t >= 40 ? 1 : 0; };
 
 // 집에서 정류장까지 모든 길을 따져 비용이 가장 낮은 길을 고름
-function bestRoute(cost){
+function bestRoute(cost, a = area){
   let best = null;
   (function walk(node, seen, path, total){
     if (node === "stop") { if (!best || total < best.total) best = {path, total}; return; }
-    for (const e of EDGES) {
+    for (const e of a.edges) {
       const next = e.from === node ? e.to : e.to === node ? e.from : null;
       if (next && !seen.includes(next)) walk(next, [...seen, next], [...path, e], total + cost(e));
     }
@@ -340,15 +454,53 @@ function judge(){
   return {usual, safe, worst, lv, extra, head, actions, total: score(worst).total};
 }
 
-function drawMap(j){
-  const rec = j.safe.map(e => e.id), usual = j.usual.map(e => e.id);
-  let svg = `<rect width="400" height="480" rx="14" fill="#f7f9fc"/>`;
-  for (const [x,y] of [[22,135],[18,300],[314,75]]) {
-    svg += `<polygon points="${x+34},${y} ${x+70},${y+24} ${x+70},${y+68} ${x+34},${y+50}" fill="#c3cde0" opacity=".55"/>
-            <rect x="${x}" y="${y}" width="34" height="50" rx="4" fill="#8fa0bd"/>`;
+// 도시 전체 지도: 지형에 맞춰 5개 동네를 배치 (순서는 AREAS와 같음)
+const ZONES = [
+  {x:208,y:16, w:176,h:158, art:`<path d="M300 70L322 48L344 70V94H300Z" fill="#c7b7a6"/><path d="M336 80L356 62L376 80V100H336Z" fill="#a8b6cc"/>`},
+  {x:16, y:16, w:176,h:158, art:`<path d="M112 92L148 34L186 92Z" fill="#9dbba3"/><path d="M90 92L116 58L142 92Z" fill="#b9d0bd"/>`},
+  {x:16, y:188,w:176,h:144, art:`<g fill="#d9c3ac"><rect x="118" y="212" width="26" height="22"/><rect x="150" y="212" width="26" height="22"/><rect x="134" y="242" width="26" height="22"/></g>`},
+  {x:16, y:346,w:368,h:94,  art:`<ellipse cx="300" cy="390" rx="60" ry="28" fill="#cfe6d2"/>`},
+  {x:208,y:188,w:176,h:144, art:`<g fill="#b8c4d8"><rect x="316" y="206" width="20" height="54"/><rect x="342" y="220" width="20" height="40"/></g>`}
+];
+
+function drawCity(){
+  let svg = `<rect width="400" height="480" rx="14" fill="#f7f9fc"/>
+    <path d="M0 462C90 442 190 478 400 454" fill="none" stroke="#bcdcf5" stroke-width="24"/>`;
+  AREAS.forEach((a, i) => {
+    const z = ZONES[i];
+    const total = Math.max(...bestRoute(e => e.min, a).map(e => score(e, a).total));
+    const lv = total >= 70 ? 2 : total >= 40 ? 1 : 0;
+    const bg = ["var(--g-bg)","var(--y-bg)","var(--r-bg)"][lv];
+    const x = z.x + 14, y = z.y + (z.h > 100 ? z.h - 60 : 28);
+    svg += `<g class="seg zone" data-area="${i}" tabindex="0" role="button" aria-label="${a.name} ${total}점 ${LEVELS[lv].name}">
+      <rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="14" style="fill:${bg};stroke:${LEVELS[lv].color}"/>
+      <g opacity=".75">${z.art}</g>
+      <text x="${x}" y="${y}" style="font-weight:800;font-size:16px;stroke:none">${a.name}</text>
+      <text x="${x}" y="${y + 18}" style="font-size:11px;fill:#586780;stroke:none">${a.type}</text>
+      <text x="${x}" y="${y + 46}" style="font-weight:800;font-size:22px;fill:${LEVELS[lv].color};stroke:none">${total}점 ${LEVELS[lv].name}</text>
+    </g>`;
+  });
+  if (myLoc) {
+    const z = ZONES[myLoc.i];
+    svg += `<g id="myPin" style="pointer-events:none"><rect x="${z.x + 8}" y="${z.y + 8}" width="84" height="24" rx="12" style="fill:var(--brand)"/>
+      <text x="${z.x + 50}" y="${z.y + 25}" text-anchor="middle" style="fill:#fff;stroke:none;font-weight:700;font-size:12px">📍 ${myLoc.real ? "내 위치" : "가상 위치"}</text></g>`;
   }
-  for (const e of EDGES) {
-    const a = NODES[e.from], b = NODES[e.to], lv = LEVELS[level(e)];
+  return svg;
+}
+
+function setMap(svg){
+  const f = document.activeElement?.closest?.(".seg");
+  const key = f && (f.dataset.id ? `[data-id="${f.dataset.id}"]` : `[data-area="${f.dataset.area}"]`);
+  $("map").innerHTML = svg;
+  if (key) $("map").querySelector(key)?.focus();
+}
+
+function drawMap(j){
+  if (view === "city") return setMap(drawCity());
+  const rec = j.safe.map(e => e.id), usual = j.usual.map(e => e.id);
+  let svg = `<rect width="400" height="480" rx="14" fill="#f7f9fc"/>` + area.art;
+  for (const e of area.edges) {
+    const a = area.nodes[e.from], b = area.nodes[e.to], lv = LEVELS[level(e)];
     const line = `x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-linecap="round"`;
     svg += `<g class="seg" data-id="${e.id}" tabindex="0" role="button" aria-label="${e.name}: ${lv.name}">
       ${rec.includes(e.id) ? `<line ${line} style="stroke:var(--brand)" stroke-width="24" opacity=".28"/>` : ""}
@@ -359,36 +511,62 @@ function drawMap(j){
       <text x="${e.at[0]}" y="${e.at[1]}" text-anchor="middle">${e.name}${e.salt ? " (제설)" : ""}</text>
     </g>`;
   }
-  for (const n of Object.values(NODES)) {
-    svg += `<circle cx="${n.x}" cy="${n.y}" r="9" fill="#fff" style="stroke:var(--night)" stroke-width="3"/>
-      <text x="${n.x}" y="${n.y > 400 ? n.y + 32 : n.y - 18}" text-anchor="middle" font-weight="800">${n.name}</text>`;
+  if (myLoc && AREAS[myLoc.i] === area) {
+    const h = area.nodes.home;
+    svg += `<g id="myPin"><circle cx="${h.x}" cy="${h.y}" r="20" style="fill:var(--brand)" opacity=".22"/>
+      <circle cx="${h.x}" cy="${h.y}" r="14" fill="none" style="stroke:var(--brand)" stroke-width="3"/></g>`;
   }
-  const focused = document.activeElement?.closest?.(".seg")?.dataset.id;
-  $("map").innerHTML = svg;
-  if (focused) $("map").querySelector(`[data-id="${focused}"]`).focus();
+  for (const n of Object.values(area.nodes)) {
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="9" fill="#fff" style="stroke:var(--night)" stroke-width="3"/>
+      <text x="${n.x}" y="${n.y > 370 ? n.y + 30 : n.y - 18}" text-anchor="middle" font-weight="800">${n.name}</text>`;
+  }
+  setMap(svg);
+
 }
 
 function drawScore(){
-  const e = EDGES.find(x => x.id === selected), r = score(e), lv = level(e);
+  const e = area.edges.find(x => x.id === selected), r = score(e), lv = level(e);
+  const here = road(e);
   const note = {
-    ice:   `새벽 ${now.temp}°C, 눈 ${now.snow}cm${e.salt ? ", 제설함 있음" : ""}`,
+    ice:   `새벽 ${here.temp}°C, 눈 ${now.snow}cm${e.salt ? ", 제설한 길" : ""}`,
     shade: `이 길이 어제 받은 햇볕 ${r.roadSun.toFixed(1)}시간`,
     slope: `경사 ${e.slope}%${e.stairs ? ", 계단 있음" : ""}`,
     body:  `62세, 피로도 ${now.tired} / 10 (낙상 위험)`
   };
   $("why").innerHTML = `<div class="lv${lv}">
-    <div class="total"><span><b>${e.name}</b><br>${LEVELS[lv].name}</span><strong>${r.total}점</strong></div>` +
+    <div class="total"><span><b>${area.name} · ${e.name}</b><br>${LEVELS[lv].name}</span><strong>${r.total}점</strong></div>` +
     FACTORS.map(f => `
       <div class="factor">
-        <div><span>${f.name}<em>${f.who}</em></span><b>${r.part[f.key]} / ${f.max}</b></div>
+        <div><span>${f.name}<em>${f.who} · 중요도 ${f.max}%</em></span><b>${r.part[f.key]} / ${f.max}</b></div>
         <div class="bar"><i style="width:${r.part[f.key] / f.max * 100}%"></i></div>
         <small>${note[f.key]}</small>
       </div>`).join("") +
-    `<p class="hint" style="margin-top:14px">0~39 괜찮음 · 40~69 조심 · 70 이상 위험</p></div>`;
+    `<p class="hint" style="margin-top:14px">0~39 안심 · 40~69 주의 · 70 이상 위험</p></div>`;
+}
+
+function drawAreas(){
+  [...$("areas").children].forEach((b, i) => {
+    const usual = bestRoute(e => e.min, AREAS[i]);
+    const total = Math.max(...usual.map(e => score(e, AREAS[i]).total));
+    b.className = "lv" + (total >= 70 ? 2 : total >= 40 ? 1 : 0);
+    b.setAttribute("aria-pressed", AREAS[i] === area);
+    b.querySelector("i").style.width = total + "%";
+    b.querySelector("em").textContent = total + "점";
+  });
+  const temp = now.temp + area.temp;
+  $("areaInfo").innerHTML = [
+    ["동네 새벽 기온", `${temp}°C`], ["65세 이상 주민", `${area.elder}%`],
+    ["지난겨울 낙상 신고", `${area.falls}건`], ["첫차 시각", area.bus]
+  ].map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join("");
+  $("greetArea").textContent = `${area.name} · 새벽 첫차 가는 길`;
 }
 
 function render(){
   const j = judge();
+  const parts = score(j.worst).part;
+  $("live").className = "lv" + j.lv;
+  $("live").innerHTML = `<span><strong>${j.total}점</strong><b>${LEVELS[j.lv].name}</b> · ${j.worst.name}</span>` +
+    FACTORS.map(f => `<span>${f.name} <b>${parts[f.key]}/${f.max}</b></span>`).join("");
   $("statusCard").className = "pcard lv" + j.lv;
   $("score").textContent = j.total;
   $("arc").style.strokeDasharray = `${j.total} 200`;
@@ -406,6 +584,13 @@ function render(){
     $("in-" + s.key).value = now[s.key];
     $("out-" + s.key).textContent = now[s.key] + s.unit;
   }
+  drawAreas();
+  [...$("virtualList").children].forEach((b, i) => b.setAttribute("aria-pressed", !!myLoc && !myLoc.real && myLoc.i === i));
+  $("mapTitle").textContent = view === "city" ? "우리 도시 5개 동네 빙판 지도" : `${area.name} 빙판 지도`;
+  $("map").setAttribute("aria-label", view === "city" ? "5개 동네 전체 예시 지도" : `${area.name} 골목 예시 지도`);
+  $("mapHint").textContent = view === "city" ? "동네를 누르면 골목 지도가 열립니다" : "길을 누르면 점수 근거가 보입니다";
+  $("legendRoute").hidden = view === "city";
+  [...$("mapTabs").children].forEach((b, i) => b.setAttribute("aria-pressed", view === "city" ? i === 0 : AREAS[i - 1] === area));
   drawMap(j);
   drawScore();
 }
@@ -417,6 +602,21 @@ function change(next){
   render();
 }
 
+AREAS.forEach(a => {
+  const b = document.createElement("button");
+  b.innerHTML = `<span><b>${a.name}</b><small>${a.type}</small></span><span class="track"><i></i></span><em></em>`;
+  b.onclick = () => { area = a; view = "area"; change(now); };
+  $("areas").append(b);
+});
+["전체", ...AREAS.map(a => a.name)].forEach((name, i) => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => {
+    if (i === 0) { view = "city"; render(); }
+    else { area = AREAS[i - 1]; view = "area"; change(now); }
+  };
+  $("mapTabs").append(b);
+});
 SCENARIOS.forEach(s => {
   const b = document.createElement("button");
   b.textContent = s.name;
@@ -434,11 +634,82 @@ SLIDERS.forEach(s => {
 
 function pick(ev){
   const g = ev.target.closest(".seg");
-  if (g) { selected = g.dataset.id; render(); }
+  if (!g) return;
+  if (g.dataset.area) { area = AREAS[g.dataset.area]; view = "area"; change(now); }
+  else { selected = g.dataset.id; render(); }
 }
 $("map").addEventListener("click", pick);
 $("map").addEventListener("keydown", ev => {
   if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(ev); }
+});
+
+// ── 내 위치 ──
+let locRequest = 0;   // 늦게 도착한 위치 응답이 나중에 고른 가상 위치를 덮지 않도록 함
+
+function useLocation(i, real){
+  myLoc = {i, real};
+  area = AREAS[i];
+  view = "area";
+  change(now);
+}
+
+const km = ([a, b], [c, d]) => {
+  const r = Math.PI / 180;
+  const h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+
+function locDone(text){
+  $("locBtn").disabled = false;
+  $("locBtn").textContent = "📍 내 위치 확인";
+  $("locMsg").textContent = text;
+}
+
+function showVirtual(open){
+  $("virtualList").hidden = !open;
+  $("virtualBtn").setAttribute("aria-expanded", open);
+}
+
+function locFail(reason){
+  showVirtual(true);
+  locDone(`${reason} 괜찮아요. 아래에서 동네를 골라 가상 위치로 체험해 보세요.`);
+}
+
+$("locBtn").onclick = () => {
+  const request = ++locRequest;
+  if (!navigator.geolocation) return locFail("이 브라우저는 위치 기능을 지원하지 않아요.");
+  $("locBtn").disabled = true;
+  $("locBtn").textContent = "위치 찾는 중…";
+  $("locMsg").textContent = "위치 권한을 묻는 창이 뜨면 허용해 주세요.";
+  // 권한 창에 답하지 않으면 브라우저의 시간 제한이 시작되지 않으므로 따로 둠.
+  // 늦게 허용해도 위치는 반영함 (그 사이 가상 위치를 골랐다면 무시)
+  const timer = setTimeout(() => { if (request === locRequest) locFail("위치를 아직 받지 못했어요."); }, 12000);
+  navigator.geolocation.getCurrentPosition(pos => {
+    clearTimeout(timer);
+    if (request !== locRequest) return;
+    const here = [pos.coords.latitude, pos.coords.longitude];
+    const dist = SPOTS.map(s => km(here, s));
+    const i = dist.indexOf(Math.min(...dist));
+    useLocation(i, true);
+    showVirtual(false);
+    locDone(`내 위치 ${here[0].toFixed(3)}, ${here[1].toFixed(3)} (오차 약 ${Math.round(pos.coords.accuracy)}m). 가장 가까운 가상 동네 ${AREAS[i].name}(약 ${dist[i].toFixed(1)}km)에 연결했어요. 시연용 동네라 실제 길의 위험은 아니에요.`);
+  }, err => {
+    clearTimeout(timer);
+    if (request !== locRequest) return;
+    locFail(err.code === 1 ? "위치 권한이 거절됐어요." : err.code === 3 ? "위치를 찾는 데 너무 오래 걸려요." : "지금은 위치를 잡을 수 없어요.");
+  }, {timeout: 8000, maximumAge: 60000});
+};
+
+$("virtualBtn").onclick = () => showVirtual($("virtualList").hidden);
+AREAS.forEach((a, i) => {
+  const b = document.createElement("button");
+  b.textContent = a.name;
+  b.onclick = () => {
+    locRequest++;
+    useLocation(i, false);
+    locDone(`가상 위치: ${a.name} (${a.type}). 점수와 지도에 반영했어요.`);
+  };
+  $("virtualList").append(b);
 });
 
 function showTab(tab){
@@ -449,12 +720,15 @@ function showTab(tab){
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 $("mapBtn").onclick = () => {
+  view = "area";
+  render();
   showTab("board");
   const card = $("mapCard");
   card.scrollIntoView({block:"nearest"});
   card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
 };
 
+let voiceTimer;
 $("speakBtn").onclick = () => {
   if (!window.speechSynthesis) { $("voiceMsg").textContent = "이 브라우저는 음성 읽기를 지원하지 않아요."; return; }
   const j = judge();
@@ -463,10 +737,17 @@ $("speakBtn").onclick = () => {
     `${j.total}점, ${LEVELS[j.lv].name}. ${j.head}. 추천 길은 ${j.safe.map(e => e.name).join(", 다음 ")}. ${j.actions.join(". ")}.`);
   u.lang = "ko-KR"; u.rate = 0.9;
   u.onerror = ev => {
+    clearTimeout(voiceTimer);
     if (ev.error !== "canceled" && ev.error !== "interrupted")
       $("voiceMsg").textContent = "음성을 재생하지 못했어요. 브라우저와 소리 설정을 확인해 주세요.";
   };
   $("voiceMsg").textContent = "";
+  // 오류 없이 조용히 실패하는 휴대폰(앱 속 브라우저 등)을 위한 안내
+  clearTimeout(voiceTimer);
+  voiceTimer = setTimeout(() => {
+    $("voiceMsg").textContent = "소리가 안 나면 음량과 무음 모드를 확인해 주세요. 카카오톡 안에서 열었다면 Safari나 Chrome으로 열어 보세요.";
+  }, 2500);
+  u.onstart = () => { clearTimeout(voiceTimer); $("voiceMsg").textContent = ""; };
   speechSynthesis.speak(u);
 };
 

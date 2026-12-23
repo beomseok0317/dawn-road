@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>새벽길 지킴이</title>
+<meta name="claude:search" content="새벽 빙판길을 피하도록 돕는 길 안내 시연 화면입니다. 날씨와 피로도 막대를 움직이면 시민용 휴대폰 화면의 위험 점수와 추천 길이 바뀝니다. 예시 데이터를 쓰는 스마트시티 상황판 형태입니다.">
+<style>
+  /* layout: 왼쪽 38% 시민 휴대폰 / 오른쪽 62% AI 상황판, 900px 아래에서는 탭 전환 */
+  :root{
+    color-scheme:light;
+    --bg:#eef2f7;--card:#fff;--ink:#101a2e;--sub:#586780;--line:#dde4ee;--brand:#2456e6;--night:#0f1c36;
+    --g:#12855f;--g-bg:#e4f5ee;--y:#a85a00;--y-bg:#fff2d9;--r:#c92a35;--r-bg:#fdE7e9;
+    --shadow:0 1px 2px rgba(16,26,46,.06),0 8px 24px rgba(16,26,46,.07);
+    --font:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;word-break:keep-all;-webkit-font-smoothing:antialiased}
+  h1,h2,h3,p,ol,ul{margin:0}
+  button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;font-weight:600}
+  button:hover{border-color:var(--brand)}
+  button:focus-visible,input:focus-visible,.seg:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+
+  .top{display:flex;align-items:center;gap:14px;padding:14px 24px;background:var(--night);color:#fff}
+  .logo{width:40px;height:40px;flex:none}
+  .top h1{font-size:20px;letter-spacing:-.02em}
+  .top p{font-size:13px;color:#b9c6e0}
+  .badge{margin-left:auto;font-size:12px;font-weight:700;color:#ffd58a;border:1px solid rgba(255,213,138,.5);border-radius:99px;padding:4px 12px;white-space:nowrap}
+  .tabs{display:none}
+
+  main{display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:24px;padding:24px;max-width:1720px;margin:0 auto;align-items:start}
+
+  /* 시민 앱 */
+  #citizen{position:sticky;top:16px;display:flex;justify-content:center}
+  .phone{width:min(390px,100%);height:clamp(640px,calc(100vh - 116px),820px);background:#0b0f19;border-radius:52px;padding:11px;box-shadow:0 30px 60px rgba(16,26,46,.28),inset 0 0 0 2px #2d3446;position:relative}
+  .island{position:absolute;top:21px;left:50%;transform:translateX(-50%);width:104px;height:28px;background:#0b0f19;border-radius:20px;z-index:2}
+  .screen{height:100%;background:#f4f6fa;border-radius:42px;overflow-y:auto;scrollbar-width:none;padding:0 14px 24px}
+  .status{display:flex;justify-content:space-between;padding:16px 16px 14px;font-size:13px;font-weight:700}
+  .greet{padding:8px 4px 12px}
+  .greet small{color:var(--sub);font-size:13px}
+  .greet h2{font-size:20px;letter-spacing:-.02em}
+  .screen>*+*{margin-top:12px}
+  .pcard{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow)}
+  .pcard h3{font-size:15px;margin-bottom:10px}
+
+  .lv0{--c:var(--g);--c-bg:var(--g-bg)}
+  .lv1{--c:var(--y);--c-bg:var(--y-bg)}
+  .lv2{--c:var(--r);--c-bg:var(--r-bg)}
+  #statusCard{background:var(--c-bg);text-align:center}
+  .gauge{width:200px;max-width:100%;margin:0 auto;display:block}
+  .score{font-size:58px;font-weight:800;line-height:1;margin-top:-62px;color:var(--c);font-variant-numeric:tabular-nums}
+  .score span{font-size:17px;font-weight:700}
+  .pill{display:inline-block;margin-top:8px;background:var(--c);color:#fff;border-radius:99px;padding:3px 14px;font-weight:700;font-size:14px}
+  #headline{font-size:20px;font-weight:800;margin-top:10px;letter-spacing:-.02em;text-wrap:balance}
+  #where{font-size:13px;color:var(--sub);margin-top:4px}
+
+  #actions{list-style:none;padding:0;counter-reset:a}
+  #actions li{counter-increment:a;display:flex;gap:12px;align-items:center;padding:10px 0;font-size:17px;font-weight:600}
+  #actions li+li{border-top:1px solid var(--line)}
+  #actions li::before{content:counter(a);flex:none;width:28px;height:28px;border-radius:50%;background:var(--night);color:#fff;display:grid;place-items:center;font-size:14px}
+
+  #route{list-style:none;padding:0}
+  #route li{position:relative;display:flex;justify-content:space-between;padding:6px 0 6px 24px;font-size:15px}
+  #route li::before{content:"";position:absolute;left:4px;top:11px;width:11px;height:11px;border-radius:50%;background:var(--c)}
+  #route li:not(:last-child)::after{content:"";position:absolute;left:8.5px;top:24px;bottom:-9px;width:2px;background:var(--line)}
+  #route b{color:var(--c);font-size:13px}
+  #routeNote{font-size:13px;color:var(--sub);margin-top:8px}
+
+  .help{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .help button{padding:14px 8px;border-radius:16px;font-size:15px;border:0;box-shadow:var(--shadow)}
+  .help .primary{grid-column:1/-1;background:var(--brand);color:#fff;font-size:17px}
+  .help .warn{color:var(--r)}
+  #voiceMsg{font-size:13px;color:var(--r)}
+  #fallCard label{display:flex;gap:10px;align-items:center;padding:8px 0;font-size:15px}
+  #fallCard input{width:20px;height:20px;flex:none}
+  #fallResult{margin-top:10px;padding:12px;border-radius:12px;background:var(--bg);font-weight:700}
+
+  /* AI 상황판 */
+  #board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
+  .wide{grid-column:1/-1}
+  .card h2{font-size:17px;letter-spacing:-.01em}
+  .hint{font-size:13px;color:var(--sub);margin-top:2px}
+  .headrow{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+  #scenarios{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:14px;flex-wrap:wrap}
+  #scenarios button{border:0;background:transparent;display:flex;align-items:center;gap:8px}
+  #scenarios button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--dot)}
+  #scenarios button[aria-pressed="true"]{background:var(--night);color:#fff}
+
+  #map{width:100%;height:auto;max-height:470px;display:block;margin-top:10px}
+  #map text{font-size:13px;fill:var(--ink);pointer-events:none;paint-order:stroke;stroke:#f7f9fc;stroke-width:4px}
+  .seg{cursor:pointer}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--sub);margin-top:10px}
+  .legend i{display:inline-block;width:18px;height:6px;border-radius:3px;margin-right:6px;vertical-align:middle}
+  .flash{animation:flash 1.2s ease}
+  @keyframes flash{30%{box-shadow:0 0 0 4px var(--brand)}}
+  @media (prefers-reduced-motion:reduce){.flash{animation:none}}
+
+  .total{display:flex;justify-content:space-between;align-items:center;margin:14px 0;padding:12px 16px;border-radius:14px;background:var(--c-bg)}
+  .total strong{font-size:28px;color:var(--c);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .factor{margin-top:14px}
+  .factor>div:first-child{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}
+  .factor em{font-style:normal;font-weight:500;font-size:12px;color:var(--brand);margin-left:4px}
+  .factor b{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .bar{height:10px;background:var(--bg);border-radius:6px;overflow:hidden;margin:6px 0 4px}
+  .bar i{display:block;height:100%;background:var(--c);border-radius:6px;transition:width .25s}
+  .factor small{font-size:12px;color:var(--sub)}
+
+  #sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 28px;margin-top:14px}
+  #sliders label{display:grid;grid-template-columns:1fr auto;font-size:14px;font-weight:600}
+  #sliders output{font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+  #sliders input{grid-column:1/-1;width:100%;height:30px;accent-color:var(--brand)}
+  footer{grid-column:1/-1;font-size:12px;color:var(--sub)}
+
+  @media (max-width:1280px) and (min-width:900px){#board{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:899px){
+    .top{padding:12px 16px}
+    .top p{display:none}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;position:sticky;top:0;z-index:5;background:var(--night);padding:0 12px 12px}
+    .tabs button{background:rgba(255,255,255,.1);border:0;color:#fff}
+    .tabs button[aria-selected="true"]{background:#fff;color:var(--night)}
+    main{display:block;padding:12px}
+    main[data-tab="app"] #board,main[data-tab="board"] #citizen{display:none}
+    #citizen{position:static}
+    .phone{width:100%;max-width:480px;height:auto;background:none;padding:0;box-shadow:none;border-radius:0}
+    .island,.status{display:none}
+    .screen{background:none;border-radius:0;overflow:visible;padding:0}
+    #board{grid-template-columns:minmax(0,1fr)}
+    .card{padding:16px}
+    #scenarios{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+    #scenarios button{justify-content:center;gap:5px;padding:10px 4px;font-size:14px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+    <rect width="40" height="40" rx="11" fill="#2456e6"/>
+    <path d="M10 31C10 22 30 23 30 9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-dasharray="7 6"/>
+    <circle cx="10" cy="31" r="4" fill="#fff"/><circle cx="30" cy="9" r="4" fill="#ffd58a"/>
+  </svg>
+  <div>
+    <h1>새벽길 지킴이</h1>
+    <p>어제 햇볕을 못 받은 길까지 살펴, 첫차 가는 길의 빙판을 피하게 돕습니다</p>
+  </div>
+  <span class="badge">예시 데이터 시연</span>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" id="tabApp" data-tab="app" aria-selected="true">시민 앱</button>
+  <button role="tab" id="tabBoard" data-tab="board" aria-selected="false">AI 분석판</button>
+</nav>
+
+<main data-tab="app">
+  <section id="citizen" aria-label="시민 앱 화면">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="screen">
+        <div class="status"><span>5:02</span><span>배터리 86%</span></div>
+        <div class="greet">
+          <small>새벽 첫차 가는 길</small>
+          <h2>집에서 첫차 정류장까지</h2>
+        </div>
+
+        <div class="pcard" id="statusCard" aria-live="polite">
+          <svg class="gauge" viewBox="0 0 200 110" aria-hidden="true">
+            <path d="M14 100A86 86 0 0 1 186 100" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+            <path id="arc" d="M14 100A86 86 0 0 1 186 100" fill="none" stroke="var(--c)" stroke-width="16" stroke-linecap="round" pathLength="100"/>
+          </svg>
+          <div class="score"><b id="score">0</b><span>점</span></div>
+          <div class="pill" id="pill"></div>
+          <p id="headline"></p>
+          <p id="where"></p>
+        </div>
+
+        <div class="pcard">
+          <h3>지금 할 일 3가지</h3>
+          <ol id="actions"></ol>
+        </div>
+
+        <div class="pcard">
+          <h3>추천 출근길</h3>
+          <ul id="route"></ul>
+          <p id="routeNote"></p>
+        </div>
+
+        <div class="help">
+          <button class="primary" id="speakBtn">소리로 듣기</button>
+          <button id="mapBtn">지도에서 길 보기</button>
+          <button class="warn" id="fallBtn" aria-expanded="false">넘어졌어요</button>
+        </div>
+        <p id="voiceMsg" role="status"></p>
+
+        <div class="pcard" id="fallCard" hidden>
+          <h3>어디가 불편하세요?</h3>
+          <label><input type="checkbox" id="f-head" value="head">머리를 부딪혔어요</label>
+          <label><input type="checkbox" id="f-stand" value="stand">일어서거나 걷기 힘들어요</label>
+          <label><input type="checkbox" id="f-shape" value="shape">붓거나 모양이 이상해요</label>
+          <label><input type="checkbox" id="f-press" value="press">누르면 많이 아파요</label>
+          <p id="fallResult" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="board" aria-label="AI 도시 분석 상황판">
+    <div class="card wide headrow">
+      <div>
+        <h2>AI 도시 분석 상황판</h2>
+        <p class="hint">대표 상황을 누르면 시민 앱 화면이 함께 바뀝니다</p>
+      </div>
+      <div id="scenarios"></div>
+    </div>
+
+    <div class="card" id="mapCard">
+      <h2>동네 빙판 지도</h2>
+      <p class="hint">길을 누르면 점수 근거가 보입니다</p>
+      <svg id="map" viewBox="0 0 400 480" aria-label="우리 동네 예시 지도"></svg>
+      <div class="legend">
+        <span><i style="background:var(--g)"></i>괜찮음</span>
+        <span><i style="background:var(--y)"></i>조심</span>
+        <span><i style="background:var(--r)"></i>위험</span>
+        <span><i style="background:var(--brand);opacity:.35;height:10px"></i>추천 길</span>
+        <span><i style="background:#8fa0bd;height:10px"></i>건물 그늘</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>전공 점수표</h2>
+      <p class="hint">100점에 가까울수록 위험합니다</p>
+      <div id="why" aria-live="polite"></div>
+    </div>
+
+    <div class="card wide">
+      <h2>현장 상황 조절</h2>
+      <p class="hint">막대를 밀어 직접 시험해 보세요</p>
+      <div id="sliders"></div>
+    </div>
+
+    <footer>지도, 날씨, 그늘, 점수 비중은 시연을 위한 예시입니다. 실제 AI를 연결하지 않고 정해둔 규칙으로 판단합니다. 넘어짐 안내는 의학적 진단이 아닙니다.</footer>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const NODES = {
+  home:{x:200,y:45,name:"우리 집"},
+  a:{x:200,y:135,name:"삼거리"},
+  b:{x:90,y:250,name:"시장"},
+  c:{x:310,y:250,name:"학교"},
+  stop:{x:200,y:425,name:"첫차 정류장"}
+};
+// sun: 그 길에 드는 햇볕(시간), slope: 경사(%), min: 걷는 시간(분), at: 이름 위치
+const EDGES = [
+  {id:"e1",at:[150,95], from:"home",to:"a",   name:"집 앞 골목",  min:2,slope:8, sun:3},
+  {id:"e2",at:[92,190], from:"a",   to:"b",   name:"시장 뒤 비탈",min:3,slope:15,sun:0.5},
+  {id:"e3",at:[92,350], from:"b",   to:"stop",name:"시장 앞 계단",min:2,slope:16,sun:1.5,stairs:true},
+  {id:"e4",at:[222,212],from:"a",   to:"c",   name:"학교 옆 길",  min:3,slope:6, sun:5},
+  {id:"e5",at:[312,350],from:"c",   to:"stop",name:"큰길",        min:5,slope:3, sun:5.5,salt:true},
+  {id:"e6",at:[300,152],from:"home",to:"c",   name:"돌담길",      min:6,slope:10,sun:2},
+  {id:"e7",at:[200,274],from:"b",   to:"c",   name:"놀이터 샛길", min:2,slope:5, sun:3}
+];
+const SCENARIOS = [
+  {name:"평상시",   dot:"#12855f", temp:2,   snow:0, sun:6, tired:3},
+  {name:"주의 필요",dot:"#e69500", temp:-3,  snow:2, sun:5, tired:5},
+  {name:"긴급 상황",dot:"#c92a35", temp:-10, snow:6, sun:2, tired:8}
+];
+const SLIDERS = [
+  {key:"temp", name:"새벽 기온",        min:-15,max:5, unit:"°C"},
+  {key:"snow", name:"어제 온 눈",       min:0,  max:10,unit:"cm"},
+  {key:"sun",  name:"어제 해가 난 시간",min:0,  max:8, unit:"시간"},
+  {key:"tired",name:"시민 피로도",      min:0,  max:10,unit:" / 10"}
+];
+// AI 판단 점수표 (합계 100점, 높을수록 위험)
+const FACTORS = [
+  {key:"ice",  name:"얼음이 생길 조건",who:"전공 공통",max:35},
+  {key:"shade",name:"건물 그늘",       who:"건축학",   max:30},
+  {key:"slope",name:"경사와 계단",     who:"군사학",   max:20},
+  {key:"body", name:"몸 상태",         who:"방사선학", max:15}
+];
+const LEVELS = [
+  {name:"괜찮음",color:"var(--g)",penalty:0,  dash:""},
+  {name:"조심",  color:"var(--y)",penalty:0.4,dash:""},
+  {name:"위험",  color:"var(--r)",penalty:4,  dash:"12 7"}
+];
+const ACTIONS = [
+  ["평소 길로 가기","미끄럼 적은 신발 신기","평소 시간에 나가기"],
+  ["5분 일찍 나가기","주머니에서 손 빼고 걷기","계단에서 난간 잡기"],
+  ["안내한 길로 돌아가기","10분 일찍 나가기","보폭을 줄여 천천히 걷기"]
+];
+
+let now = {...SCENARIOS[2]}, selected = "e2";
+const clamp = v => Math.max(0, Math.min(1, v));
+
+function score(e){
+  // 얼음은 영하이고 눈이 있어야 생김. 제설함이 있으면 절반
+  let ice = now.temp > 0 || now.snow === 0 ? 0
+          : clamp(0.5 - now.temp / 16) * clamp(0.4 + now.snow * 0.06);
+  if (e.salt) ice /= 2;
+  const roadSun = now.sun * Math.min(e.sun / 6, 1);   // 이 길이 실제로 받은 햇볕
+  const matter = 0.25 + 0.75 * ice;                   // 얼음이 없으면 그늘·경사 영향은 작음
+  const part = {
+    ice:   35 * ice,
+    shade: 30 * clamp(1 - roadSun / 3) * matter,
+    slope: 20 * clamp((e.slope + (e.stairs ? 4 : 0)) / 16) * matter,
+    body:  15 * (0.4 + 0.06 * now.tired)              // 62세 기본값 + 피로
+  };
+  for (const k in part) part[k] = Math.round(part[k]);
+  return {part, roadSun, total: part.ice + part.shade + part.slope + part.body};
+}
+const level = e => { const t = score(e).total; return t >= 70 ? 2 : t >= 40 ? 1 : 0; };
+
+// 집에서 정류장까지 모든 길을 따져 비용이 가장 낮은 길을 고름
+function bestRoute(cost){
+  let best = null;
+  (function walk(node, seen, path, total){
+    if (node === "stop") { if (!best || total < best.total) best = {path, total}; return; }
+    for (const e of EDGES) {
+      const next = e.from === node ? e.to : e.to === node ? e.from : null;
+      if (next && !seen.includes(next)) walk(next, [...seen, next], [...path, e], total + cost(e));
+    }
+  })("home", ["home"], [], 0);
+  return best.path;
+}
+const minutes = r => r.reduce((t, e) => t + e.min, 0);
+
+function judge(){
+  const usual = bestRoute(e => e.min);
+  const safe = bestRoute(e => e.min * (1 + LEVELS[level(e)].penalty));
+  const worst = usual.reduce((a, e) => score(e).total > score(a).total ? e : a);
+  const lv = level(worst), extra = minutes(safe) - minutes(usual);
+  const head = extra > 0 ? `${worst.name}을 피해 가세요`
+             : lv === 2 ? "위험해요. 아주 천천히 걸으세요"
+             : lv === 1 ? "평소 길로 가되 조심하세요"
+             : "오늘은 평소 길이 괜찮아요";
+  const actions = [...ACTIONS[lv]];
+  if (lv === 2 && extra === 0) actions[0] = "난간이나 벽을 잡고 걷기";
+  return {usual, safe, worst, lv, extra, head, actions, total: score(worst).total};
+}
+
+function drawMap(j){
+  const rec = j.safe.map(e => e.id), usual = j.usual.map(e => e.id);
+  let svg = `<rect width="400" height="480" rx="14" fill="#f7f9fc"/>`;
+  for (const [x,y] of [[22,135],[18,300],[314,75]]) {
+    svg += `<polygon points="${x+34},${y} ${x+70},${y+24} ${x+70},${y+68} ${x+34},${y+50}" fill="#c3cde0" opacity=".55"/>
+            <rect x="${x}" y="${y}" width="34" height="50" rx="4" fill="#8fa0bd"/>`;
+  }
+  for (const e of EDGES) {
+    const a = NODES[e.from], b = NODES[e.to], lv = LEVELS[level(e)];
+    const line = `x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-linecap="round"`;
+    svg += `<g class="seg" data-id="${e.id}" tabindex="0" role="button" aria-label="${e.name}: ${lv.name}">
+      ${rec.includes(e.id) ? `<line ${line} style="stroke:var(--brand)" stroke-width="24" opacity=".28"/>` : ""}
+      ${selected === e.id ? `<line ${line} style="stroke:var(--night)" stroke-width="15"/>` : ""}
+      <line ${line} style="stroke:${lv.color}" stroke-width="9" stroke-dasharray="${lv.dash}"/>
+      ${usual.includes(e.id) && !rec.includes(e.id) ? `<line ${line} stroke="#fff" stroke-width="2" stroke-dasharray="3 8"/>` : ""}
+      <line ${line} stroke="transparent" stroke-width="28"/>
+      <text x="${e.at[0]}" y="${e.at[1]}" text-anchor="middle">${e.name}${e.salt ? " (제설)" : ""}</text>
+    </g>`;
+  }
+  for (const n of Object.values(NODES)) {
+    svg += `<circle cx="${n.x}" cy="${n.y}" r="9" fill="#fff" style="stroke:var(--night)" stroke-width="3"/>
+      <text x="${n.x}" y="${n.y > 400 ? n.y + 32 : n.y - 18}" text-anchor="middle" font-weight="800">${n.name}</text>`;
+  }
+  const focused = document.activeElement?.closest?.(".seg")?.dataset.id;
+  $("map").innerHTML = svg;
+  if (focused) $("map").querySelector(`[data-id="${focused}"]`).focus();
+}
+
+function drawScore(){
+  const e = EDGES.find(x => x.id === selected), r = score(e), lv = level(e);
+  const note = {
+    ice:   `새벽 ${now.temp}°C, 눈 ${now.snow}cm${e.salt ? ", 제설함 있음" : ""}`,
+    shade: `이 길이 어제 받은 햇볕 ${r.roadSun.toFixed(1)}시간`,
+    slope: `경사 ${e.slope}%${e.stairs ? ", 계단 있음" : ""}`,
+    body:  `62세, 피로도 ${now.tired} / 10 (낙상 위험)`
+  };
+  $("why").innerHTML = `<div class="lv${lv}">
+    <div class="total"><span><b>${e.name}</b><br>${LEVELS[lv].name}</span><strong>${r.total}점</strong></div>` +
+    FACTORS.map(f => `
+      <div class="factor">
+        <div><span>${f.name}<em>${f.who}</em></span><b>${r.part[f.key]} / ${f.max}</b></div>
+        <div class="bar"><i style="width:${r.part[f.key] / f.max * 100}%"></i></div>
+        <small>${note[f.key]}</small>
+      </div>`).join("") +
+    `<p class="hint" style="margin-top:14px">0~39 괜찮음 · 40~69 조심 · 70 이상 위험</p></div>`;
+}
+
+function render(){
+  const j = judge();
+  $("statusCard").className = "pcard lv" + j.lv;
+  $("score").textContent = j.total;
+  $("arc").style.strokeDasharray = `${j.total} 200`;
+  $("pill").textContent = LEVELS[j.lv].name;
+  $("headline").textContent = j.head;
+  $("where").textContent = `평소 길에서 가장 위험한 곳: ${j.worst.name}`;
+  $("actions").innerHTML = j.actions.map(a => `<li>${a}</li>`).join("");
+  $("route").innerHTML = j.safe.map(e =>
+    `<li class="lv${level(e)}"><span>${e.name}</span><b>${LEVELS[level(e)].name}</b></li>`).join("");
+  $("routeNote").textContent = `걸어서 ${minutes(j.safe)}분` +
+    (j.extra > 0 ? ` (평소보다 ${j.extra}분 더)` : " (평소 길)");
+  [...$("scenarios").children].forEach((b, i) =>
+    b.setAttribute("aria-pressed", SLIDERS.every(s => SCENARIOS[i][s.key] === now[s.key])));
+  for (const s of SLIDERS) {
+    $("in-" + s.key).value = now[s.key];
+    $("out-" + s.key).textContent = now[s.key] + s.unit;
+  }
+  drawMap(j);
+  drawScore();
+}
+
+function change(next){
+  now = next;
+  selected = judge().worst.id;
+  window.speechSynthesis?.cancel();
+  render();
+}
+
+SCENARIOS.forEach(s => {
+  const b = document.createElement("button");
+  b.textContent = s.name;
+  b.style.setProperty("--dot", s.dot);
+  b.onclick = () => change({...s});
+  $("scenarios").append(b);
+});
+SLIDERS.forEach(s => {
+  const label = document.createElement("label");
+  label.innerHTML = `<span>${s.name}</span><output id="out-${s.key}"></output>
+    <input type="range" id="in-${s.key}" min="${s.min}" max="${s.max}" step="1">`;
+  label.querySelector("input").oninput = ev => change({...now, [s.key]: Number(ev.target.value)});
+  $("sliders").append(label);
+});
+
+function pick(ev){
+  const g = ev.target.closest(".seg");
+  if (g) { selected = g.dataset.id; render(); }
+}
+$("map").addEventListener("click", pick);
+$("map").addEventListener("keydown", ev => {
+  if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(ev); }
+});
+
+function showTab(tab){
+  document.querySelector("main").dataset.tab = tab;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+$("mapBtn").onclick = () => {
+  showTab("board");
+  const card = $("mapCard");
+  card.scrollIntoView({block:"nearest"});
+  card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash");
+};
+
+$("speakBtn").onclick = () => {
+  if (!window.speechSynthesis) { $("voiceMsg").textContent = "이 브라우저는 음성 읽기를 지원하지 않아요."; return; }
+  const j = judge();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(
+    `${j.total}점, ${LEVELS[j.lv].name}. ${j.head}. 추천 길은 ${j.safe.map(e => e.name).join(", 다음 ")}. ${j.actions.join(". ")}.`);
+  u.lang = "ko-KR"; u.rate = 0.9;
+  u.onerror = ev => {
+    if (ev.error !== "canceled" && ev.error !== "interrupted")
+      $("voiceMsg").textContent = "음성을 재생하지 못했어요. 브라우저와 소리 설정을 확인해 주세요.";
+  };
+  $("voiceMsg").textContent = "";
+  speechSynthesis.speak(u);
+};
+
+function fallAdvice(){
+  const on = [...document.querySelectorAll("#fallCard input:checked")].map(i => i.value);
+  $("fallResult").textContent =
+    on.includes("head") || on.includes("stand") ? "무리해서 움직이지 말고 119에 전화하거나 주변에 도움을 청하세요."
+    : on.length ? "뼈를 다쳤을 수 있어요. 오늘 병원에서 엑스레이 검사를 받아 보세요."
+    : "해당하는 것을 눌러 주세요. 아픔이 계속되면 병원에 가세요.";
+}
+$("fallBtn").onclick = () => {
+  const open = $("fallCard").hidden;
+  $("fallCard").hidden = !open;
+  $("fallBtn").setAttribute("aria-expanded", open);
+  if (open) { fallAdvice(); $("fallCard").scrollIntoView({block:"nearest"}); }
+};
+$("fallCard").addEventListener("change", fallAdvice);
+
+render();
+</script>
+</body>
+</html>
